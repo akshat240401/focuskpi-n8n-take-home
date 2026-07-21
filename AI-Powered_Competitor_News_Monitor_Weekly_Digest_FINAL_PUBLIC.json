@@ -1,0 +1,297 @@
+{
+  "name": "AI-Powered Competitor News Monitor & Weekly Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "94fefb8c-8c0c-401a-bc47-9cbad7c02d0e",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=artificial+intelligence+automation+when:7d&hl=en-US&gl=US&ceid=US:en",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "rss_xml"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "d6f148ad-190f-420e-98a7-ae22fb47b572",
+      "name": "Fetch AI News - Google News"
+    },
+    {
+      "parameters": {
+        "dataPropertyName": "rss_xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "d67c4bac-f338-48f7-9599-0b49f0f29678",
+      "name": "Parse AI News - Google News"
+    },
+    {
+      "parameters": {
+        "dataPropertyName": "rss_xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        432,
+        288
+      ],
+      "id": "cf247576-1d95-4005-97ed-b29c6965286c",
+      "name": "Parse Automation News - Hugging Face"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "da370a5a-e10f-4574-b612-728325ae3c15",
+      "name": "Merge News Sources"
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiResponse = $json.output?.[0]?.content?.[0]?.text;\n\nif (!aiResponse) {\n  throw new Error('AI response is empty');\n}\n\nlet digestData;\n\ntry {\n  digestData = JSON.parse(aiResponse);\n} catch (err) {\n  throw new Error('Failed to convert AI response to JSON');\n}\n\nconst takeaways = digestData.keyTakeaways || [];\nconst topStories = digestData.topStories || [];\n\nconst weekOf = new Intl.DateTimeFormat('en-US', {\n  month: 'long',\n  day: 'numeric',\n  year: 'numeric',\n  timeZone: 'America/New_York'\n}).format(new Date());\n\nfunction escapeHtml(text) {\n  return String(text || '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#039;');\n}\n\n\n// Build Markdown version\nlet markdown = `# Weekly AI & Automation Digest\n\n**Week of ${weekOf}**\n\n**Sources monitored:** Google News RSS and Hugging Face Blog RSS\n\n## Executive Summary\n\n${digestData.executiveSummary || 'No summary available.'}\n\n## Key Takeaways\n\n`;\n\ntakeaways.forEach((takeaway, index) => {\n  markdown += `${index + 1}. ${takeaway}\\n`;\n});\n\nmarkdown += `\\n## Top Stories\\n\\n`;\n\ntopStories.forEach((story, index) => {\n  markdown += `### ${index + 1}. ${story.title}\n\n**Source:** ${story.source}\n\n${story.summary}\n\n**Why it matters:** ${story.whyItMatters}\n\n**Read more:** ${story.link}\n\n`;\n});\n\nmarkdown += `---\nGenerated automatically by the AI-Powered Competitor News Monitor & Weekly Digest.`;\n\n\n// Build HTML version for email\nlet html = `\n<h1>Weekly AI &amp; Automation Digest</h1>\n\n<p><strong>Week of ${escapeHtml(weekOf)}</strong></p>\n\n<p><strong>Sources monitored:</strong> Google News RSS and Hugging Face Blog RSS</p>\n\n<h2>Executive Summary</h2>\n<p>${escapeHtml(digestData.executiveSummary || 'No summary available.')}</p>\n\n<h2>Key Takeaways</h2>\n<ol>\n`;\n\ntakeaways.forEach(takeaway => {\n  html += `<li>${escapeHtml(takeaway)}</li>`;\n});\n\nhtml += `\n</ol>\n\n<h2>Top Stories</h2>\n`;\n\ntopStories.forEach((story, index) => {\n  html += `\n<h3>${index + 1}. ${escapeHtml(story.title)}</h3>\n\n<p><strong>Source:</strong> ${escapeHtml(story.source)}</p>\n\n<p>${escapeHtml(story.summary)}</p>\n\n<p><strong>Why it matters:</strong> ${escapeHtml(story.whyItMatters)}</p>\n\n<p><a href=\"${escapeHtml(story.link)}\">Read the full story</a></p>\n\n<hr>\n`;\n});\n\nhtml += `\n<p><em>Generated automatically by the AI-Powered Competitor News Monitor &amp; Weekly Digest.</em></p>\n`;\n\nreturn [\n  {\n    json: {\n      subject: 'Weekly AI & Automation Intelligence Digest',\n      digestMarkdown: markdown,\n      html: html\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        0
+      ],
+      "id": "f5ae2275-1ec4-48cd-815e-b3e979e3316a",
+      "name": "Format Weekly Digest"
+    },
+    {
+      "parameters": {
+        "jsCode": "function stripHtml(text){\n  return text\n    ? text.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()\n    : '';\n}\n\nconst items = $input.all();\nlet articles = [];\n\n// Pull articles out of both the RSS feeds\nfor (const item of items){\n  const channel = item.json?.rss?.channel;\n  if(!channel || !channel.item){\n    continue;\n  }\n  const feedItems = Array.isArray(channel.item)\n    ? channel.item\n    :[channel.item];\n\n  let defaultSource = 'Google News';\n  if (channel.title && channel.title.includes('Hugging Face')){\n    defaultSource = 'Hugging Face';\n  }\n  for(const article of feedItems){\n    let source = defaultSource;\n\n    if(typeof article.source === 'string'){\n      source = article.source;\n    } else if (article.source?._){\n      source = article.source._;\n    }\n\n    articles.push(\n      {\n        title: article.title || '',\n        link: article.link || '',\n        pubDate: article.pubDate || '',\n        description: stripHtml(article.description),\n        source: source,\n        feedSource: defaultSource\n      }\n    );\n  }\n}\n\n// Only keeping the articles published in last 7 days\nconst cutoffDate = Date.now() - (7*24*60*60*1000);\narticles = articles.filter(article =>{\n  const publishedDate = new Date(article.pubDate).getTime();\n  return !isNaN(publishedDate) && publishedDate >= cutoffDate;\n});\n\n// Remove the duplicates based on title\nconst seenTitles = new Set();\narticles = articles.filter(article =>{\n  const title = article.title\n    .toLowerCase()\n    .replace(/[^a-z0-9]/g, '');\n\n  if (seenTitles.has(title)){\n    return false;\n  }\n  seenTitles.add(title);\n  return true;\n});\n\n// Show the newest articles first\narticles.sort((a,b)=>{\n  return new Date(b.pubDate) - new Date(a.pubDate);\n});\n\n// Make sure both feeds are represented in the final set\nconst googleArticles = articles.filter(article =>\n  article.feedSource === 'Google News'\n);\n\nconst huggingFaceArticles = articles.filter(article =>\n  article.feedSource === 'Hugging Face'\n);\n\n// Try to include at least 5 articles from each feed when available\nlet selectedArticles = [\n  ...googleArticles.slice(0, 5),\n  ...huggingFaceArticles.slice(0, 5)\n];\n\n// Keep track of articles already selected\nconst selectedTitles = new Set(\n  selectedArticles.map(article =>\n    article.title.toLowerCase().replace(/[^a-z0-9]/g, '')\n  )\n);\n\n// Fill any remaining spots with the newest articles\nconst remainingArticles = articles.filter(article => {\n  const title = article.title\n    .toLowerCase()\n    .replace(/[^a-z0-9]/g, '');\n\n  return !selectedTitles.has(title);\n});\n\nselectedArticles.push(\n  ...remainingArticles.slice(0, 20 - selectedArticles.length)\n);\n\n// Sort the final selection by date\nselectedArticles.sort((a, b) => {\n  return new Date(b.pubDate) - new Date(a.pubDate);\n});\n\narticles = selectedArticles;\nreturn [\n  {\n    json:{\n      articleCount: articles.length,\n      generatedAt: new Date().toISOString(),\n      articles: articles\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "fd93f34f-1e2e-4389-9a2e-ccea023ab418",
+      "name": "Filter & Prepare Articles"
+    },
+    {
+      "parameters": {
+        "url": "https://huggingface.co/blog/feed.xml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "rss_xml"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        160,
+        288
+      ],
+      "id": "2aed72cc-6535-434e-913b-49fc1f950941",
+      "name": "Fetch Automation News - Hugging Face"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5.4-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-5.4-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an AI technology intelligence analyst creating a concise weekly news digest.\n\nAnalyze only the articles provided by the user. Do not invent facts, sources, article titles, or links.\n\nIdentify the most important developments across artificial intelligence, machine learning, automation, AI agents, and related technology.\n\nReturn the response as valid JSON with exactly this structure:\n\n{\n  \"executiveSummary\": \"A concise 2-3 sentence summary of the major themes from the week.\",\n  \"keyTakeaways\": [\n    \"Takeaway 1\",\n    \"Takeaway 2\",\n    \"Takeaway 3\"\n  ],\n  \"topStories\": [\n    {\n      \"title\": \"Article title\",\n      \"source\": \"Source name\",\n      \"summary\": \"1-2 sentence summary\",\n      \"whyItMatters\": \"Brief explanation of why this development is important\",\n      \"link\": \"Original link provided in the input\"\n    }\n  ]\n}\n\nRequirements:\n- Provide between 3 and 5 key takeaways.\n- Select up to 5 of the most relevant and meaningful stories.\n- Focus on meaningful trends rather than simply repeating headlines.\n- Preserve article links exactly as provided.\n- Keep the writing concise and professional.\n- Return JSON only, with no Markdown code fences or additional commentary.\n- Base all summaries, takeaways, and explanations only on information explicitly available in the provided article titles and descriptions.\n- Do not invent or infer specific facts, product capabilities, statistics, or claims that are not present in the provided content.\n- If an article has an empty or missing description, use it only for high-level trend identification or omit it from Top Stories unless the title alone provides enough factual context."
+            },
+            {
+              "content": "=Create this week's AI and automation news digest using the following articles:\n\n{{ $json.articles.toJsonString() }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "8181e3c7-1472-4a71-ae87-da769f7a419a",
+      "name": "Summarize News - GPT-5.4 Mini"
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        0
+      ],
+      "id": "8839ccc8-d258-4836-8b55-329ff7e9ab2b",
+      "name": "Send Weekly Digest - Gmail"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch AI News - Google News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Automation News - Hugging Face",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch AI News - Google News": {
+      "main": [
+        [
+          {
+            "node": "Parse AI News - Google News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI News - Google News": {
+      "main": [
+        [
+          {
+            "node": "Merge News Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Automation News - Hugging Face": {
+      "main": [
+        [
+          {
+            "node": "Merge News Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge News Sources": {
+      "main": [
+        [
+          {
+            "node": "Filter & Prepare Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Prepare Articles": {
+      "main": [
+        [
+          {
+            "node": "Summarize News - GPT-5.4 Mini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Weekly Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Digest - Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Automation News - Hugging Face": {
+      "main": [
+        [
+          {
+            "node": "Parse Automation News - Hugging Face",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize News - GPT-5.4 Mini": {
+      "main": [
+        [
+          {
+            "node": "Format Weekly Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "nodeGroups": [],
+  "tags": []
+}
